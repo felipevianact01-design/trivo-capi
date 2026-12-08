@@ -386,23 +386,23 @@ async def _criar_gtm_entities(token: str, account_id: str, container_id: str,
 
             lead_px_html = (
                 "<script>\n"
-                "if(typeof fbq!=='undefined'){fbq('track','Lead',{},{eventID:'{{Event ID}}'});}\n"
+                "if(typeof fbq!=='undefined'){fbq('track','Contact',{},{eventID:'{{Event ID}}'});}\n"
                 "</script>"
             )
-            await ct({"name": "Meta Pixel - Lead (Botão WhatsApp)", "type": "html",
+            await ct({"name": "Meta Pixel - Entrar em contato (Botão WhatsApp)", "type": "html",
                       "parameter": [{"type": "template", "key": "html", "value": lead_px_html},
                                     {"type": "boolean", "key": "supportDocumentWrite", "value": "false"}],
                       "firingTriggerId": [str(wa_id), str(join_chat_id)]})
 
             lead_capi_html = (
                 "<script>\n(function(){\n"
-                "var p={event_name:'Lead',event_id:'{{Event ID}}',source_url:window.location.href,"
+                "var p={event_name:'Contact',event_id:'{{Event ID}}',source_url:window.location.href,"
                 "user_agent:navigator.userAgent,fbc:'{{Cookie - _fbc}}',fbp:'{{Cookie - _fbp}}'};\n"
                 "fetch('{{Trivo CAPI - URL}}/evento/{{Trivo CAPI - Client ID}}',"
                 "{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p),keepalive:true})"
                 ".catch(function(){});\n})();\n</script>"
             )
-            await ct({"name": "Meta CAPI - Lead (Botão WhatsApp)", "type": "html",
+            await ct({"name": "Meta CAPI - Entrar em contato (Botão WhatsApp)", "type": "html",
                       "parameter": [{"type": "template", "key": "html", "value": lead_capi_html},
                                     {"type": "boolean", "key": "supportDocumentWrite", "value": "false"}],
                       "firingTriggerId": [str(wa_id), str(join_chat_id)]})
@@ -428,10 +428,10 @@ async def _criar_gtm_entities(token: str, account_id: str, container_id: str,
                       "parameter": [{"type": "template", "key": "measurementId", "value": "{{GA4 - Measurement ID}}"},
                                     {"type": "boolean", "key": "sendPageView", "value": "true"}],
                       "firingTriggerId": [str(pv_id)]})
-            await ct({"name": "GA4 - Lead (Botão WhatsApp)", "type": "gaawc",
+            await ct({"name": "GA4 - Entrar em contato (Botão WhatsApp)", "type": "gaawc",
                       "parameter": [{"type": "template", "key": "measurementId", "value": "{{GA4 - Measurement ID}}"},
                                     {"type": "boolean", "key": "sendPageView", "value": "false"},
-                                    {"type": "template", "key": "eventName", "value": "generate_lead"}],
+                                    {"type": "template", "key": "eventName", "value": "contact"}],
                       "firingTriggerId": [str(wa_id), str(join_chat_id)]})
 
     logger.info(f"[onboarding] entities criadas no workspace {ws_id}")
