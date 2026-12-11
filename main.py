@@ -438,6 +438,84 @@ async def _criar_gtm_entities(token: str, account_id: str, container_id: str,
     return ws_id
 
 
+async def _gtm_ensure_joinchat(token: str, public_id: str, account_id: str) -> dict:
+    """
+    Dado um GTM public_id (ex: GTM-5HRK22BF), cria o trigger JoinChat no Default Workspace
+    se ainda não existir, e adiciona esse trigger às tags de WhatsApp/Lead/CAPI.
+    Chamado automaticamente durante o onboarding quando gtm_id é informado.
+    """
+    base = f"https://tagmanager.googleapis.com/tagmanager/v2/accounts/{account_id}"
+    h = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+
+    async with httpx.AsyncClient(timeout=20) as http:
+        r = await http.get(f"{base}/containers", headers=h)
+        if r.status_code != 200:
+            return {"ok": False, "motivo": f"Erro ao listar containers: {r.status_code}"}
+        containers = r.json().get("container", [])
+        container = next((c for c in containers if c.get("publicId") == public_id), None)
+        if not container:
+            return {"ok": False, "motivo": f"Container {public_id} não encontrado na conta {account_id}"}
+
+        cid = container["containerId"]
+        wb_base = f"{base}/containers/{cid}/workspaces"
+
+        r = await http.get(wb_base, headers=h)
+        workspaces = r.json().get("workspace", [])
+        ws = next((w for w in workspaces if w.get("name") == "Default Workspace"),
+                  workspaces[0] if workspaces else None)
+        if not ws:
+            return {"ok": False, "motivo": "Nenhum workspace encontrado no container"}
+
+        ws_id = ws["workspaceId"]
+        wb = f"{wb_base}/{ws_id}"
+
+        # Verifica se JoinChat já existe
+        r = await http.get(f"{wb}/triggers", headers=h)
+        triggers = r.json().get("trigger", [])
+        jc = next((t for t in triggers if
+                   "JoinChat" in t.get("name", "") or
+                   any(f.get("value") == "JoinChat" for f in t.get("customEventFilter", []))), None)
+
+        if not jc:
+            r = await http.post(f"{wb}/triggers", headers=h, json={
+                "name": "Evento personalizado - JoinChat",
+                "type": "customEvent",
+                "customEventFilter": [{"type": "equals", "parameter": [
+                    {"type": "template", "key": "arg0", "value": "{{_event}}"},
+                    {"type": "template", "key": "arg1", "value": "JoinChat"}
+                ]}]
+            })
+            if r.status_code not in (200, 201):
+                return {"ok": False, "motivo": f"Erro ao criar trigger JoinChat: {r.text[:120]}"}
+            jc = r.json()
+            criado = True
+        else:
+            criado = False
+
+        jc_id = str(jc["triggerId"])
+
+        # Adiciona JoinChat às tags de WhatsApp/Lead/CAPI (que ainda não o têm)
+        r = await http.get(f"{wb}/tags", headers=h)
+        tags = r.json().get("tag", [])
+        atualizadas = []
+        for tag in tags:
+            name = tag.get("name", "").lower()
+            is_wa_tag = any(kw in name for kw in ["whatsapp", "lead", "capi", "contato"]) and "pageview" not in name
+            if not is_wa_tag:
+                continue
+            firing = list(tag.get("firingTriggerId", []))
+            if jc_id not in firing:
+                firing.append(jc_id)
+                tag["firingTriggerId"] = firing
+                r2 = await http.put(f"{wb}/tags/{tag['tagId']}", headers=h, json=tag)
+                if r2.status_code in (200, 201):
+                    atualizadas.append(tag.get("name", tag["tagId"]))
+
+    logger.info(f"[gtm_joinchat] {public_id} ws={ws_id} trigger_criado={criado} tags={atualizadas}")
+    return {"ok": True, "container_id": cid, "workspace_id": ws_id,
+            "joinchat_trigger_id": jc_id, "trigger_criado": criado, "tags_atualizadas": atualizadas}
+
+
 async def _atualizar_render_clients_json(novo_cliente: dict) -> dict:
     """
     Atualiza CLIENTS_JSON no Render via API, adicionando novo_cliente.
@@ -554,14 +632,29 @@ async def onboarding(request: Request):
     render_ok = render_result["status"] == "ok"
     logger.info(f"[onboarding] Render: {render_result}")
 
+    # Configura JoinChat no container GTM automaticamente
+    gtm_setup = {}
+    if gtm_id:
+        try:
+            token = await _gtm_access_token()
+            gtm_setup = await _gtm_ensure_joinchat(token, gtm_id, GTM_ACCOUNT_ID)
+            logger.info(f"[onboarding] GTM JoinChat setup: {gtm_setup}")
+        except Exception as e:
+            gtm_setup = {"ok": False, "motivo": str(e)[:120]}
+            logger.warning(f"[onboarding] GTM JoinChat setup falhou: {e}")
+
+    erros = [] if render_ok else [render_result.get("detalhe", "Erro Render")]
+    if gtm_id and not gtm_setup.get("ok"):
+        erros.append(f"GTM JoinChat: {gtm_setup.get('motivo', 'erro desconhecido')}")
+
     return {
         "success": True,
         "client_id": client_id,
-        "gtm": {"public_id": gtm_id} if gtm_id else {},
+        "gtm": {"public_id": gtm_id, **({"joinchat": gtm_setup} if gtm_id else {})} if gtm_id else {},
         "ga4": {"measurement_id": ga4_id} if ga4_id else {},
         "clients_json_entry": entry,
         "render_atualizado": render_ok,
-        "erros": [] if render_ok else [render_result.get("detalhe", "Erro Render")],
+        "erros": erros,
     }
 
 
