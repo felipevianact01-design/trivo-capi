@@ -716,15 +716,24 @@ code {
   <div class="glass card" id="steps-card" hidden>
     <p class="section-label"><span class="step-pill">2</span> Próximos passos</p>
     <div class="steps">
-      <div class="step-row">
+      <!-- Passo WP manual (oculto quando auto-instalado) -->
+      <div class="step-row" id="step-wp-manual">
         <div class="step-num">1</div>
         <div class="step-body">
-          <div class="step-title">Instalar o GTM no WordPress</div>
-          <div class="step-desc">Plugin <strong>GTM4WP</strong> → cole o ID do container:</div>
+          <div class="step-title">Instalar o GTM no site</div>
+          <div class="step-desc">WordPress: marque "WordPress" no formulário para instalação automática. Ou cole o ID no plugin WPCode / GTM4WP:</div>
           <div class="code-block">
             <pre id="code-gtm-id">GTM-XXXXXXX</pre>
             <button class="copy-btn" onclick="doCopy('code-gtm-id',this)">Copiar</button>
           </div>
+        </div>
+      </div>
+      <!-- Passo WP automático (mostrado quando wp.instalado === true) -->
+      <div class="step-row" id="step-wp-auto" hidden>
+        <div class="step-num done">✓</div>
+        <div class="step-body">
+          <div class="step-title" style="color:var(--success)">GTM instalado no WordPress automaticamente</div>
+          <div class="step-desc">Plugin WPCode ativo · snippets GTM head + body criados e publicados.</div>
         </div>
       </div>
       <div class="step-row" id="step-render-manual">
@@ -1620,6 +1629,10 @@ async function startOnboarding() {
     if(renderOk){
       document.getElementById('step-render-manual').hidden=true;
       document.getElementById('step-render-auto').hidden=false;
+    }
+    if(data.wp?.instalado){
+      document.getElementById('step-wp-manual').hidden=true;
+      document.getElementById('step-wp-auto').hidden=false;
     }
     document.getElementById('steps-card').hidden=false;
     document.getElementById('val-card').hidden=false;
