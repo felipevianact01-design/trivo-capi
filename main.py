@@ -516,6 +516,68 @@ async def _gtm_ensure_joinchat(token: str, public_id: str, account_id: str) -> d
             "joinchat_trigger_id": jc_id, "trigger_criado": criado, "tags_atualizadas": atualizadas}
 
 
+async def _gtm_push_completo(
+    token: str, public_id: str, account_id: str,
+    ga4_id: str, pixel_id: str, google_ads_tag: str,
+    google_ads_label: str, client_id: str,
+) -> dict:
+    """
+    Busca o container por public_id, cria workspace com todas as tags/triggers
+    e publica automaticamente. Retorna {ok, publicado, workspace_id, version_id}.
+    """
+    base = f"https://tagmanager.googleapis.com/tagmanager/v2/accounts/{account_id}"
+    h    = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+
+    # 1. Localizar container
+    async with httpx.AsyncClient(timeout=20) as http:
+        r = await http.get(f"{base}/containers", headers=h)
+        if r.status_code != 200:
+            return {"ok": False, "motivo": f"Erro ao listar containers GTM: {r.status_code}"}
+        container = next(
+            (c for c in r.json().get("container", []) if c.get("publicId") == public_id),
+            None,
+        )
+        if not container:
+            return {"ok": False, "motivo": f"Container {public_id} não encontrado na conta GTM"}
+        cid = container["containerId"]
+
+    # 2. Criar workspace + todas as entidades
+    ws_id = await _criar_gtm_entities(
+        token, account_id, cid, client_id,
+        pixel_id, google_ads_tag, google_ads_label, ga4_id,
+    )
+
+    # 3. Criar versão e publicar
+    base_cid = f"{base}/containers/{cid}"
+    async with httpx.AsyncClient(timeout=30) as http:
+        rv = await http.post(
+            f"{base_cid}/workspaces/{ws_id}:create_version",
+            json={"name": "Trivo Setup Automático",
+                  "notes": "Publicado automaticamente pelo Trivo CAPI"},
+            headers=h,
+        )
+        if rv.status_code not in (200, 201):
+            logger.warning(f"[gtm_push] create_version {rv.status_code}: {rv.text[:200]}")
+            return {"ok": True, "publicado": False, "workspace_id": ws_id,
+                    "motivo_publicacao": f"Workspace criado mas versão falhou ({rv.status_code})"}
+
+        version_id = rv.json().get("containerVersion", {}).get("containerVersionId", "")
+        if not version_id:
+            return {"ok": True, "publicado": False, "workspace_id": ws_id,
+                    "motivo_publicacao": "version_id não retornado pela API"}
+
+        rp = await http.post(f"{base_cid}/versions/{version_id}:publish", headers=h)
+        publicado = rp.status_code in (200, 201)
+        logger.info(f"[gtm_push] {public_id} ws={ws_id} v={version_id} publicado={publicado}")
+        return {
+            "ok": True,
+            "publicado": publicado,
+            "workspace_id": ws_id,
+            "version_id": version_id,
+            "motivo_publicacao": "" if publicado else rp.text[:120],
+        }
+
+
 async def _atualizar_render_clients_json(novo_cliente: dict) -> dict:
     """
     Atualiza CLIENTS_JSON no Render via API, adicionando novo_cliente.
@@ -632,25 +694,34 @@ async def onboarding(request: Request):
     render_ok = render_result["status"] == "ok"
     logger.info(f"[onboarding] Render: {render_result}")
 
-    # Configura JoinChat no container GTM automaticamente
+    # Publica todas as tags/triggers no container GTM automaticamente
     gtm_setup = {}
     if gtm_id:
         try:
             token = await _gtm_access_token()
-            gtm_setup = await _gtm_ensure_joinchat(token, gtm_id, GTM_ACCOUNT_ID)
-            logger.info(f"[onboarding] GTM JoinChat setup: {gtm_setup}")
+            gtm_setup = await _gtm_push_completo(
+                token, gtm_id, GTM_ACCOUNT_ID,
+                ga4_id, pixel_id, google_ads_tag, google_ads_label, client_id,
+            )
+            logger.info(f"[onboarding] GTM push: {gtm_setup}")
         except Exception as e:
             gtm_setup = {"ok": False, "motivo": str(e)[:120]}
-            logger.warning(f"[onboarding] GTM JoinChat setup falhou: {e}")
+            logger.warning(f"[onboarding] GTM push falhou: {e}")
 
     erros = [] if render_ok else [render_result.get("detalhe", "Erro Render")]
     if gtm_id and not gtm_setup.get("ok"):
-        erros.append(f"GTM JoinChat: {gtm_setup.get('motivo', 'erro desconhecido')}")
+        erros.append(f"GTM push: {gtm_setup.get('motivo', 'erro desconhecido')}")
 
     return {
         "success": True,
         "client_id": client_id,
-        "gtm": {"public_id": gtm_id, **({"joinchat": gtm_setup} if gtm_id else {})} if gtm_id else {},
+        "gtm": {
+            "public_id": gtm_id,
+            "publicado": gtm_setup.get("publicado", False),
+            "workspace_id": gtm_setup.get("workspace_id", ""),
+            "version_id": gtm_setup.get("version_id", ""),
+            "motivo": gtm_setup.get("motivo") or gtm_setup.get("motivo_publicacao", ""),
+        } if gtm_id else {},
         "ga4": {"measurement_id": ga4_id} if ga4_id else {},
         "clients_json_entry": entry,
         "render_atualizado": render_ok,

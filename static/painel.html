@@ -758,6 +758,7 @@ code {
   <!-- Passo final: download + checklist + concluir -->
   <div class="glass card" id="done-card" hidden>
     <p class="section-label">✅ Tudo pronto — finalize a instalação</p>
+    <div id="done-gtm-banner" hidden style="border-radius:8px;padding:11px 14px;margin-bottom:14px;font-size:13.5px;line-height:1.5"></div>
     <button class="btn-primary" id="btn-dl-final" onclick="downloadGTMJsonAndCheck()" style="width:100%;margin-bottom:16px">
       ⬇ Baixar container.json do GTM
     </button>
@@ -846,7 +847,9 @@ function closeModal() {
   const btn = document.getElementById('btn-start');
   btn.disabled = true; btn.style.opacity = '0.4'; btn.style.cursor = 'not-allowed';
   document.querySelectorAll('.pre-check,.done-check').forEach(cb => { cb.checked = false; });
-  document.querySelectorAll('.check-item').forEach(el => el.classList.remove('checked'));
+  document.querySelectorAll('.check-item').forEach(el => { el.classList.remove('checked'); el.style.display = ''; });
+  document.getElementById('done-gtm-banner').hidden = true;
+  document.getElementById('btn-dl-final').textContent = '⬇ Baixar container.json do GTM';
   const bc = document.getElementById('btn-done-concluir');
   if (bc) { bc.disabled=true; bc.style.opacity='0.4'; bc.style.cursor='not-allowed'; }
   ['f-nome','f-url','f-gtm','f-ga4','f-pixel','f-token','f-ads-tag','f-ads-label'].forEach(id => {
@@ -1404,7 +1407,7 @@ function downloadGTMJson() {
 function downloadGTMJsonAndCheck() {
   downloadGTMJson();
   const chk = document.getElementById('done-chk-1');
-  if (chk && !chk.querySelector('input').checked) {
+  if (chk && chk.style.display !== 'none' && !chk.querySelector('input').checked) {
     chk.querySelector('input').checked = true;
     chk.classList.add('checked');
     updateDoneConcluir();
@@ -1417,13 +1420,53 @@ function toggleDoneCheck(el, num) {
   updateDoneConcluir();
 }
 function updateDoneConcluir() {
-  const all = document.querySelectorAll('#done-card .done-check');
-  const allChecked = [...all].every(cb => cb.checked);
+  // Only count visible checkboxes
+  const all = [...document.querySelectorAll('#done-card .done-check')]
+    .filter(cb => cb.closest('label').style.display !== 'none');
+  const allChecked = all.length > 0 && all.every(cb => cb.checked);
   const btn = document.getElementById('btn-done-concluir');
   if (!btn) return;
   btn.disabled = !allChecked;
   btn.style.opacity = allChecked ? '1' : '0.4';
   btn.style.cursor = allChecked ? 'pointer' : 'not-allowed';
+}
+function configureDoneCard(gtm) {
+  // Reset all checklist items
+  document.querySelectorAll('#done-card .done-check').forEach(cb => { cb.checked = false; });
+  document.querySelectorAll('#done-card .check-item').forEach(el => el.classList.remove('checked'));
+  // Show all items and normal button by default
+  document.getElementById('done-chk-1').style.display = '';
+  document.getElementById('done-chk-2').style.display = '';
+  const banner = document.getElementById('done-gtm-banner');
+  const dlBtn  = document.getElementById('btn-dl-final');
+  if (gtm?.publicado === true) {
+    banner.hidden = false;
+    banner.style.background = 'rgba(6,78,59,0.6)';
+    banner.style.color = '#6ee7b7';
+    banner.style.border = '1px solid rgba(110,231,183,0.3)';
+    banner.innerHTML = `<strong>✅ Tags publicadas no GTM automaticamente!</strong><br>
+      <span style="font-size:12px;opacity:0.85">Container ${gtm.public_id||''} · publicação ao vivo concluída</span>`;
+    // Auto-check and hide items 1 and 2
+    ['done-chk-1','done-chk-2'].forEach(id => {
+      const el = document.getElementById(id);
+      el.querySelector('input').checked = true;
+      el.classList.add('checked');
+      el.style.display = 'none';
+    });
+    dlBtn.textContent = '⬇ Baixar container.json (cópia de segurança)';
+  } else if (gtm?.public_id && gtm?.publicado === false) {
+    banner.hidden = false;
+    banner.style.background = 'rgba(120,53,15,0.5)';
+    banner.style.color = '#fde68a';
+    banner.style.border = '1px solid rgba(253,230,138,0.3)';
+    const motivo = gtm.motivo ? `<br><span style="font-size:11px;opacity:0.8">${gtm.motivo}</span>` : '';
+    banner.innerHTML = `<strong>⚠️ Publicação automática não disponível</strong> — baixe o JSON e importe manualmente.${motivo}`;
+    dlBtn.textContent = '⬇ Baixar container.json do GTM';
+  } else {
+    banner.hidden = true;
+    dlBtn.textContent = '⬇ Baixar container.json do GTM';
+  }
+  updateDoneConcluir();
 }
 
 function downloadGTMJsonForClient(idx) {
@@ -1514,6 +1557,7 @@ async function startOnboarding() {
     document.getElementById('steps-card').hidden=false;
     document.getElementById('val-card').hidden=false;
     document.getElementById('done-card').hidden=false;
+    configureDoneCard(data.gtm);
     document.getElementById('modal-overlay').scrollTo({top:999999,behavior:'smooth'});
     loadClients();
   } catch(e) { logSet('log-render','fail'); showError('Erro ao conectar ao Trivo CAPI: '+e.message); }
