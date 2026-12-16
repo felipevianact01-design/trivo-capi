@@ -758,6 +758,9 @@ code {
   <!-- Passo final: download + checklist + concluir -->
   <div class="glass card" id="done-card" hidden>
     <p class="section-label">✅ Tudo pronto — finalize a instalação</p>
+    <button class="btn-primary" id="btn-dl-final" onclick="downloadGTMJsonAndCheck()" style="width:100%;margin-bottom:16px">
+      ⬇ Baixar container.json do GTM
+    </button>
     <div class="checklist" style="margin-bottom:16px">
       <label class="check-item" id="done-chk-1" onclick="toggleDoneCheck(this,1)">
         <input type="checkbox" class="done-check">
@@ -775,14 +778,9 @@ code {
         <span class="check-label">Testado no modo Debug do GTM e eventos disparando corretamente</span>
       </label>
     </div>
-    <div style="display:flex;gap:10px;flex-wrap:wrap">
-      <button class="btn-primary" id="btn-dl-final" onclick="downloadGTMJsonAndCheck()" style="flex:1;min-width:200px">
-        ⬇ Baixar container.json do GTM
-      </button>
-      <button class="btn-ghost" id="btn-done-concluir" onclick="closeModal()" style="flex:1;min-width:160px;opacity:0.4;cursor:not-allowed" disabled>
-        ✓ Concluir
-      </button>
-    </div>
+    <button class="btn-ghost" id="btn-done-concluir" onclick="closeModal()" style="width:100%;opacity:0.4;cursor:not-allowed" disabled>
+      ✓ Concluir
+    </button>
   </div>
 
   </div><!-- .modal-body -->
