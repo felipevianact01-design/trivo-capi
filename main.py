@@ -954,9 +954,10 @@ async def admin_promote(request: Request):
     Promove um usuário a admin. Requer X-API-Key com o ONBOARDING_KEY.
     Body JSON: {"username": "fulano"}
     """
-    if not ONBOARDING_KEY:
-        raise HTTPException(status_code=503, detail="ONBOARDING_KEY não configurado")
-    if request.headers.get("X-API-Key", "") != ONBOARDING_KEY:
+    key = ONBOARDING_KEY or INVITE_CODE
+    if not key:
+        raise HTTPException(status_code=503, detail="Chave de admin não configurada")
+    if request.headers.get("X-API-Key", "") != key:
         raise HTTPException(status_code=401, detail="API key inválida")
     try:
         body = await request.json()
