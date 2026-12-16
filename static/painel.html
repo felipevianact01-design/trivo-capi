@@ -1040,11 +1040,15 @@ async function loadClients() {
             ? `<button class="time-badge time-${c.time}" onclick="definirTime(${i})" title="Admin: clique para trocar o time">${timeLabel} ✎</button>`
             : `<span class="time-badge time-${c.time}">${timeLabel}</span>`)
         : (gUserTime || gIsAdmin ? `<button class="time-badge time-unset" onclick="definirTime(${i})">🏷 Definir time</button>` : '');
+      const siteUrl = c.url ? (c.url.startsWith('http') ? c.url : 'https://'+c.url) : '';
+      const siteLabel = c.url ? c.url.replace(/^https?:\/\/(www\.)?/,'').replace(/\/$/,'') : '';
+      const siteLink = siteUrl ? `<a href="${siteUrl}" target="_blank" rel="noopener" style="font-size:11px;color:var(--accent);opacity:0.75;text-decoration:none;word-break:break-all;line-height:1.3" title="${siteUrl}">${siteLabel}</a>` : '';
       return `<div class="client-card" style="flex-direction:column;align-items:stretch;gap:12px;padding:16px" id="cc-${i}">
         <!-- topo: avatar + nome + time -->
-        <div style="display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center">
           <div class="client-avatar" style="width:48px;height:48px;font-size:22px">🏢</div>
           <div class="client-name" style="font-size:13px;line-height:1.3">${displayName}</div>
+          ${siteLink}
           ${timeBadge}
         </div>
         <!-- status dots -->
