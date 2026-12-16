@@ -605,6 +605,29 @@ code {
       </div>
     </div>
 
+    <!-- WordPress (opcional) -->
+    <div style="border-top:1px solid var(--border);padding-top:16px;margin-top:4px">
+      <label style="display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none">
+        <input type="checkbox" id="chk-wordpress" onchange="toggleWordpress(this.checked)" style="width:16px;height:16px;accent-color:var(--accent)">
+        <span class="field-label" style="margin:0">WordPress — instalar GTM automaticamente no site</span>
+      </label>
+      <div id="wordpress-panel" style="display:none;margin-top:12px">
+        <p style="font-size:12px;color:var(--text-muted);margin-bottom:10px;line-height:1.5">
+          Informe as credenciais do WordPress do cliente. A senha de aplicativo é criada em <strong>Usuários → Perfil → Senhas de aplicativo</strong> (não é a senha de login).
+        </p>
+        <div class="two-col">
+          <div class="field">
+            <label class="field-label" for="f-wp-user">Usuário admin do WP</label>
+            <input type="text" id="f-wp-user" placeholder="admin" autocomplete="off">
+          </div>
+          <div class="field">
+            <label class="field-label" for="f-wp-password">Senha de aplicativo</label>
+            <input type="password" id="f-wp-password" placeholder="xxxx xxxx xxxx xxxx xxxx xxxx" autocomplete="off">
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- Time -->
     <div class="field" id="time-field" style="display:none">
       <label class="field-label">Time responsável</label>
@@ -758,7 +781,8 @@ code {
   <!-- Passo final: download + checklist + concluir -->
   <div class="glass card" id="done-card" hidden>
     <p class="section-label">✅ Tudo pronto — finalize a instalação</p>
-    <div id="done-gtm-banner" hidden style="border-radius:8px;padding:11px 14px;margin-bottom:14px;font-size:13.5px;line-height:1.5"></div>
+    <div id="done-gtm-banner" hidden style="border-radius:8px;padding:11px 14px;margin-bottom:10px;font-size:13.5px;line-height:1.5"></div>
+    <div id="done-wp-banner" hidden style="border-radius:8px;padding:11px 14px;margin-bottom:14px;font-size:13.5px;line-height:1.5;background:rgba(6,78,59,0.6);color:#6ee7b7;border:1px solid rgba(110,231,183,0.3)"></div>
     <button class="btn-primary" id="btn-dl-final" onclick="downloadGTMJsonAndCheck()" style="width:100%;margin-bottom:16px">
       ⬇ Baixar container.json do GTM
     </button>
@@ -774,6 +798,11 @@ code {
         <span class="check-label">Container importado no GTM (Admin → Importar container)</span>
       </label>
       <label class="check-item" id="done-chk-3" onclick="toggleDoneCheck(this,3)">
+        <input type="checkbox" class="done-check">
+        <span class="check-box"><span class="check-box-tick">✓</span></span>
+        <span class="check-label">Código GTM instalado no site (snippet no &lt;head&gt; e &lt;body&gt;)</span>
+      </label>
+      <label class="check-item" id="done-chk-4" onclick="toggleDoneCheck(this,4)">
         <input type="checkbox" class="done-check">
         <span class="check-box"><span class="check-box-tick">✓</span></span>
         <span class="check-label">Testado no modo Debug do GTM e eventos disparando corretamente</span>
@@ -849,7 +878,12 @@ function closeModal() {
   document.querySelectorAll('.pre-check,.done-check').forEach(cb => { cb.checked = false; });
   document.querySelectorAll('.check-item').forEach(el => { el.classList.remove('checked'); el.style.display = ''; });
   document.getElementById('done-gtm-banner').hidden = true;
+  document.getElementById('done-wp-banner').hidden = true;
   document.getElementById('btn-dl-final').textContent = '⬇ Baixar container.json do GTM';
+  const chkWp = document.getElementById('chk-wordpress');
+  if (chkWp) { chkWp.checked = false; document.getElementById('wordpress-panel').style.display = 'none'; }
+  const fWpUser = document.getElementById('f-wp-user'); if (fWpUser) fWpUser.value = '';
+  const fWpPass = document.getElementById('f-wp-password'); if (fWpPass) fWpPass.value = '';
   const bc = document.getElementById('btn-done-concluir');
   if (bc) { bc.disabled=true; bc.style.opacity='0.4'; bc.style.cursor='not-allowed'; }
   ['f-nome','f-url','f-gtm','f-ga4','f-pixel','f-token','f-ads-tag','f-ads-label'].forEach(id => {
@@ -1434,23 +1468,19 @@ function updateDoneConcluir() {
   btn.style.opacity = allChecked ? '1' : '0.4';
   btn.style.cursor = allChecked ? 'pointer' : 'not-allowed';
 }
-function configureDoneCard(gtm) {
-  // Reset all checklist items
+function configureDoneCard(gtm, wp) {
+  // Reset all checklist items + show all
   document.querySelectorAll('#done-card .done-check').forEach(cb => { cb.checked = false; });
-  document.querySelectorAll('#done-card .check-item').forEach(el => el.classList.remove('checked'));
-  // Show all items and normal button by default
-  document.getElementById('done-chk-1').style.display = '';
-  document.getElementById('done-chk-2').style.display = '';
+  document.querySelectorAll('#done-card .check-item').forEach(el => { el.classList.remove('checked'); el.style.display = ''; });
   const banner = document.getElementById('done-gtm-banner');
   const dlBtn  = document.getElementById('btn-dl-final');
+
+  // --- GTM banner + items 1 & 2 ---
   if (gtm?.publicado === true) {
     banner.hidden = false;
-    banner.style.background = 'rgba(6,78,59,0.6)';
-    banner.style.color = '#6ee7b7';
-    banner.style.border = '1px solid rgba(110,231,183,0.3)';
+    banner.style.cssText = 'border-radius:8px;padding:11px 14px;margin-bottom:14px;font-size:13.5px;line-height:1.5;background:rgba(6,78,59,0.6);color:#6ee7b7;border:1px solid rgba(110,231,183,0.3)';
     banner.innerHTML = `<strong>✅ Tags publicadas no GTM automaticamente!</strong><br>
       <span style="font-size:12px;opacity:0.85">Container ${gtm.public_id||''} · publicação ao vivo concluída</span>`;
-    // Auto-check and hide items 1 and 2
     ['done-chk-1','done-chk-2'].forEach(id => {
       const el = document.getElementById(id);
       el.querySelector('input').checked = true;
@@ -1460,9 +1490,7 @@ function configureDoneCard(gtm) {
     dlBtn.textContent = '⬇ Baixar container.json (cópia de segurança)';
   } else if (gtm?.public_id && gtm?.publicado === false) {
     banner.hidden = false;
-    banner.style.background = 'rgba(120,53,15,0.5)';
-    banner.style.color = '#fde68a';
-    banner.style.border = '1px solid rgba(253,230,138,0.3)';
+    banner.style.cssText = 'border-radius:8px;padding:11px 14px;margin-bottom:14px;font-size:13.5px;line-height:1.5;background:rgba(120,53,15,0.5);color:#fde68a;border:1px solid rgba(253,230,138,0.3)';
     const motivo = gtm.motivo ? `<br><span style="font-size:11px;opacity:0.8">${gtm.motivo}</span>` : '';
     banner.innerHTML = `<strong>⚠️ Publicação automática não disponível</strong> — baixe o JSON e importe manualmente.${motivo}`;
     dlBtn.textContent = '⬇ Baixar container.json do GTM';
@@ -1470,6 +1498,33 @@ function configureDoneCard(gtm) {
     banner.hidden = true;
     dlBtn.textContent = '⬇ Baixar container.json do GTM';
   }
+
+  // --- WP banner + item 3 ---
+  const wpBanner = document.getElementById('done-wp-banner');
+  if (wp?.instalado === true) {
+    if (wpBanner) {
+      wpBanner.hidden = false;
+      wpBanner.innerHTML = `<strong>✅ GTM instalado no WordPress automaticamente!</strong><br>
+        <span style="font-size:12px;opacity:0.85">Plugin WPCode ativo · snippets head + body criados</span>`;
+    }
+    const el3 = document.getElementById('done-chk-3');
+    el3.querySelector('input').checked = true;
+    el3.classList.add('checked');
+    el3.style.display = 'none';
+  } else if (wp && Object.keys(wp).length > 0 && wp?.instalado === false) {
+    if (wpBanner) {
+      wpBanner.hidden = false;
+      wpBanner.style.background = 'rgba(120,53,15,0.5)';
+      wpBanner.style.color = '#fde68a';
+      const motivo = wp.plugin_instalado
+        ? 'Plugin instalado — configure manualmente: WP Admin → WPCode → Header & Footer'
+        : (wp.motivo || 'Instalação automática falhou');
+      wpBanner.innerHTML = `<strong>⚠️ Instalação WP não concluída</strong><br><span style="font-size:12px;opacity:0.85">${motivo}</span>`;
+    }
+  } else if (wpBanner) {
+    wpBanner.hidden = true;
+  }
+
   updateDoneConcluir();
 }
 
@@ -1488,6 +1543,9 @@ function triggerDownload(filename, content) {
   URL.revokeObjectURL(url);
 }
 
+function toggleWordpress(show) {
+  document.getElementById('wordpress-panel').style.display = show ? '' : 'none';
+}
 function logSet(id, state, text) {
   const el = document.getElementById(id); if (!el) return;
   el.className = 'log-row ' + state;
@@ -1529,6 +1587,11 @@ async function startOnboarding() {
   if (hasGoog){payload.google_ads_tag=adsTag; if(adsLabel) payload.google_ads_label=adsLabel;}
   const timeEl=document.querySelector('input[name="f-time"]:checked');
   if (timeEl) payload.time=timeEl.value;
+  if (document.getElementById('chk-wordpress')?.checked) {
+    const wpUser = document.getElementById('f-wp-user')?.value.trim();
+    const wpPass = document.getElementById('f-wp-password')?.value.trim();
+    if (wpUser && wpPass) { payload.wp_user=wpUser; payload.wp_app_password=wpPass; }
+  }
   logSet('log-render','active','Salvando cliente no servidor...');
   try {
     const resp = await fetch(`${API}/onboarding`,{
@@ -1561,7 +1624,7 @@ async function startOnboarding() {
     document.getElementById('steps-card').hidden=false;
     document.getElementById('val-card').hidden=false;
     document.getElementById('done-card').hidden=false;
-    configureDoneCard(data.gtm);
+    configureDoneCard(data.gtm, data.wp);
     document.getElementById('modal-overlay').scrollTo({top:999999,behavior:'smooth'});
     loadClients();
   } catch(e) { logSet('log-render','fail'); showError('Erro ao conectar ao Trivo CAPI: '+e.message); }

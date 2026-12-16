@@ -516,6 +516,91 @@ async def _gtm_ensure_joinchat(token: str, public_id: str, account_id: str) -> d
             "joinchat_trigger_id": jc_id, "trigger_criado": criado, "tags_atualizadas": atualizadas}
 
 
+async def _wp_install_gtm(wp_url: str, wp_user: str, wp_app_pass: str, gtm_id: str) -> dict:
+    """
+    Instala WPCode Lite no WordPress e injeta snippets GTM head+body via REST API.
+    Autentica com Application Password (não a senha de login).
+    """
+    import base64
+
+    base = wp_url.rstrip("/")
+    if not base.startswith("http"):
+        base = "https://" + base
+
+    cred = base64.b64encode(f"{wp_user}:{wp_app_pass}".encode()).decode()
+    h    = {"Authorization": f"Basic {cred}", "Content-Type": "application/json"}
+
+    head_code = (
+        "<!-- Google Tag Manager -->\n"
+        "<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':\n"
+        "new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],\n"
+        "j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=\n"
+        "'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);\n"
+        f"}})(window,document,'script','dataLayer','{gtm_id}');</script>\n"
+        "<!-- End Google Tag Manager -->"
+    )
+    body_code = (
+        "<!-- Google Tag Manager (noscript) -->\n"
+        f'<noscript><iframe src="https://www.googletagmanager.com/ns.html?id={gtm_id}"\n'
+        'height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>\n'
+        "<!-- End Google Tag Manager (noscript) -->"
+    )
+
+    async with httpx.AsyncClient(timeout=30) as http:
+        # 1. Verificar autenticação
+        r = await http.get(f"{base}/wp-json/wp/v2/users/me", headers=h)
+        if r.status_code == 401:
+            return {"ok": False, "motivo": "Credenciais inválidas (usuário ou Application Password incorretos)"}
+        if r.status_code != 200:
+            return {"ok": False, "motivo": f"REST API inacessível ({r.status_code}) — verifique a URL do site"}
+
+        # 2. Verificar/instalar WPCode Lite
+        rp = await http.get(f"{base}/wp-json/wp/v2/plugins", headers=h)
+        plugins = rp.json() if rp.status_code == 200 and isinstance(rp.json(), list) else []
+        wpcode  = next((p for p in plugins if "insert-headers-and-footers" in p.get("plugin", "")), None)
+
+        if not wpcode:
+            ri = await http.post(f"{base}/wp-json/wp/v2/plugins", headers=h,
+                                 json={"slug": "insert-headers-and-footers", "status": "active"})
+            if ri.status_code not in (200, 201):
+                return {"ok": False, "motivo": f"Não foi possível instalar o plugin WPCode: {ri.text[:120]}"}
+        elif wpcode.get("status") != "active":
+            await http.put(f"{base}/wp-json/wp/v2/plugins/{wpcode['plugin']}",
+                           headers=h, json={"status": "active"})
+
+        # 3. Criar snippets via WPCode REST API (v2.x)
+        rh = await http.post(f"{base}/wp-json/wpcode/v1/snippets", headers=h, json={
+            "name": f"GTM Head ({gtm_id})", "code": head_code,
+            "code_type": "html", "location": "site_wide_header", "active": True,
+        })
+        rb = await http.post(f"{base}/wp-json/wpcode/v1/snippets", headers=h, json={
+            "name": f"GTM Body ({gtm_id})", "code": body_code,
+            "code_type": "html", "location": "site_wide_body", "active": True,
+        })
+        head_ok = rh.status_code in (200, 201)
+        body_ok = rb.status_code in (200, 201)
+
+        if head_ok and body_ok:
+            return {"ok": True, "metodo": "wpcode",
+                    "head_id": rh.json().get("id"), "body_id": rb.json().get("id")}
+
+        # Fallback: opções clássicas do IHF (1.x) via settings API
+        rs = await http.post(f"{base}/wp-json/wp/v2/settings", headers=h, json={
+            "ihf_insert_header": head_code, "ihf_insert_footer": body_code,
+        })
+        if rs.status_code in (200, 201):
+            return {"ok": True, "metodo": "ihf-classic"}
+
+        return {
+            "ok": False, "plugin_instalado": True,
+            "motivo": (
+                f"Plugin instalado mas configuração automática falhou "
+                f"(head={rh.status_code} body={rb.status_code}). "
+                f"Configure manualmente: WP Admin → WPCode → Header & Footer."
+            ),
+        }
+
+
 async def _gtm_push_completo(
     token: str, public_id: str, account_id: str,
     ga4_id: str, pixel_id: str, google_ads_tag: str,
@@ -662,14 +747,16 @@ async def onboarding(request: Request):
     if not nome or not url:
         raise HTTPException(status_code=400, detail="nome e url são obrigatórios")
 
-    gtm_id          = body.get("gtm_id", "").strip()
-    ga4_id          = body.get("ga4_id", "").strip()
-    pixel_id        = body.get("pixel_id", "").strip()
-    meta_token      = body.get("meta_token", "").strip()
-    google_ads_tag  = body.get("google_ads_tag", "").strip()
+    gtm_id           = body.get("gtm_id", "").strip()
+    ga4_id           = body.get("ga4_id", "").strip()
+    pixel_id         = body.get("pixel_id", "").strip()
+    meta_token       = body.get("meta_token", "").strip()
+    google_ads_tag   = body.get("google_ads_tag", "").strip()
     google_ads_label = body.get("google_ads_label", "").strip()
-    time_value      = body.get("time", "").strip()
-    client_id       = _slug(nome)
+    time_value       = body.get("time", "").strip()
+    wp_user          = body.get("wp_user", "").strip()
+    wp_app_password  = body.get("wp_app_password", "").strip()
+    client_id        = _slug(nome)
 
     logger.info(f"[onboarding] registrando '{nome}' ({client_id})")
 
@@ -708,9 +795,21 @@ async def onboarding(request: Request):
             gtm_setup = {"ok": False, "motivo": str(e)[:120]}
             logger.warning(f"[onboarding] GTM push falhou: {e}")
 
+    # Instala GTM no WordPress automaticamente
+    wp_setup = {}
+    if gtm_id and wp_user and wp_app_password:
+        try:
+            wp_setup = await _wp_install_gtm(url, wp_user, wp_app_password, gtm_id)
+            logger.info(f"[onboarding] WP install: {wp_setup}")
+        except Exception as e:
+            wp_setup = {"ok": False, "motivo": str(e)[:120]}
+            logger.warning(f"[onboarding] WP install falhou: {e}")
+
     erros = [] if render_ok else [render_result.get("detalhe", "Erro Render")]
     if gtm_id and not gtm_setup.get("ok"):
         erros.append(f"GTM push: {gtm_setup.get('motivo', 'erro desconhecido')}")
+    if wp_user and not wp_setup.get("ok"):
+        erros.append(f"WP install: {wp_setup.get('motivo', 'erro desconhecido')}")
 
     return {
         "success": True,
@@ -723,6 +822,12 @@ async def onboarding(request: Request):
             "motivo": gtm_setup.get("motivo") or gtm_setup.get("motivo_publicacao", ""),
         } if gtm_id else {},
         "ga4": {"measurement_id": ga4_id} if ga4_id else {},
+        "wp": {
+            "instalado": wp_setup.get("ok", False),
+            "metodo": wp_setup.get("metodo", ""),
+            "motivo": wp_setup.get("motivo", ""),
+            "plugin_instalado": wp_setup.get("plugin_instalado", False),
+        } if (wp_user and wp_app_password) else {},
         "clients_json_entry": entry,
         "render_atualizado": render_ok,
         "erros": erros,
