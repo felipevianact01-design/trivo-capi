@@ -755,15 +755,31 @@ code {
     <div id="val-summary" hidden></div>
   </div>
 
-  <!-- Passo final: download + concluir -->
+  <!-- Passo final: download + checklist + concluir -->
   <div class="glass card" id="done-card" hidden>
-    <p class="section-label">✅ Tudo pronto — último passo</p>
-    <p style="font-size:13px;color:var(--fg-muted);margin:0 0 4px">Baixe o container do GTM e importe em <strong>GTM → Admin → Importar container</strong>. Depois clique em Concluir.</p>
+    <p class="section-label">✅ Tudo pronto — finalize a instalação</p>
+    <div class="checklist" style="margin-bottom:16px">
+      <label class="check-item" id="done-chk-1" onclick="toggleDoneCheck(this,1)">
+        <input type="checkbox" class="done-check">
+        <span class="check-box"><span class="check-box-tick">✓</span></span>
+        <span class="check-label">Download do container GTM feito</span>
+      </label>
+      <label class="check-item" id="done-chk-2" onclick="toggleDoneCheck(this,2)">
+        <input type="checkbox" class="done-check">
+        <span class="check-box"><span class="check-box-tick">✓</span></span>
+        <span class="check-label">Container importado no GTM (Admin → Importar container)</span>
+      </label>
+      <label class="check-item" id="done-chk-3" onclick="toggleDoneCheck(this,3)">
+        <input type="checkbox" class="done-check">
+        <span class="check-box"><span class="check-box-tick">✓</span></span>
+        <span class="check-label">Testado no modo Debug do GTM e eventos disparando corretamente</span>
+      </label>
+    </div>
     <div style="display:flex;gap:10px;flex-wrap:wrap">
-      <button class="btn-primary" id="btn-dl-final" onclick="downloadGTMJson()" style="flex:1;min-width:200px">
+      <button class="btn-primary" id="btn-dl-final" onclick="downloadGTMJsonAndCheck()" style="flex:1;min-width:200px">
         ⬇ Baixar container.json do GTM
       </button>
-      <button class="btn-ghost" onclick="closeModal()" style="flex:1;min-width:160px">
+      <button class="btn-ghost" id="btn-done-concluir" onclick="closeModal()" style="flex:1;min-width:160px;opacity:0.4;cursor:not-allowed" disabled>
         ✓ Concluir
       </button>
     </div>
@@ -831,8 +847,10 @@ function closeModal() {
   document.getElementById('error-banner').hidden = true;
   const btn = document.getElementById('btn-start');
   btn.disabled = true; btn.style.opacity = '0.4'; btn.style.cursor = 'not-allowed';
-  document.querySelectorAll('.pre-check').forEach(cb => { cb.checked = false; });
+  document.querySelectorAll('.pre-check,.done-check').forEach(cb => { cb.checked = false; });
   document.querySelectorAll('.check-item').forEach(el => el.classList.remove('checked'));
+  const bc = document.getElementById('btn-done-concluir');
+  if (bc) { bc.disabled=true; bc.style.opacity='0.4'; bc.style.cursor='not-allowed'; }
   ['f-nome','f-url','f-gtm','f-ga4','f-pixel','f-token','f-ads-tag','f-ads-label'].forEach(id => {
     const el = document.getElementById(id); if (el) el.value = '';
   });
@@ -1384,6 +1402,30 @@ function downloadGTMJson() {
   const adsLabel = document.getElementById('prov-google').checked ? document.getElementById('f-ads-label').value.trim() : '';
   const data = buildGTMContainer(nome||'Cliente', gtmId, ga4Id, pixelId, adsTag, adsLabel, slugify(nome||'cliente'));
   triggerDownload(`GTM-container-${nome||'cliente'}.json`, JSON.stringify(data, null, 2));
+}
+function downloadGTMJsonAndCheck() {
+  downloadGTMJson();
+  const chk = document.getElementById('done-chk-1');
+  if (chk && !chk.querySelector('input').checked) {
+    chk.querySelector('input').checked = true;
+    chk.classList.add('checked');
+    updateDoneConcluir();
+  }
+}
+function toggleDoneCheck(el, num) {
+  const cb = el.querySelector('input[type=checkbox]');
+  cb.checked = !cb.checked;
+  el.classList.toggle('checked', cb.checked);
+  updateDoneConcluir();
+}
+function updateDoneConcluir() {
+  const all = document.querySelectorAll('#done-card .done-check');
+  const allChecked = [...all].every(cb => cb.checked);
+  const btn = document.getElementById('btn-done-concluir');
+  if (!btn) return;
+  btn.disabled = !allChecked;
+  btn.style.opacity = allChecked ? '1' : '0.4';
+  btn.style.cursor = allChecked ? 'pointer' : 'not-allowed';
 }
 
 function downloadGTMJsonForClient(idx) {
