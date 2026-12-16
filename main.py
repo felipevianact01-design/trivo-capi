@@ -322,17 +322,17 @@ async def _criar_gtm_entities(token: str, account_id: str, container_id: str,
         pv_id = pv.json()["triggerId"]
 
         wa = await http.post(f"{wb}/triggers", json={
-            "name": "Clique - Botão WhatsApp", "type": "CLICK",
+            "name": "Clique - Botão WhatsApp", "type": "LINK_CLICK",
             "parameter": [
                 {"type": "boolean", "key": "waitForTags", "value": "true"},
                 {"type": "template", "key": "waitForTagsTimeout", "value": "2000"},
                 {"type": "boolean", "key": "checkValidation", "value": "false"},
-                {"type": "list", "key": "filters", "list": [{"type": "map", "map": [
-                    {"type": "template", "key": "type", "value": "CONTAINS"},
-                    {"type": "template", "key": "attribute", "value": "{{Click URL}}"},
-                    {"type": "template", "key": "value", "value": "wa.me"},
-                ]}]},
-            ]}, headers=h)
+            ],
+            "filter": [{"type": "contains", "parameter": [
+                {"type": "template", "key": "arg0", "value": "{{Click URL}}"},
+                {"type": "template", "key": "arg1", "value": "wa.me"},
+            ]}],
+        }, headers=h)
         wa.raise_for_status()
         wa_id = wa.json()["triggerId"]
 
