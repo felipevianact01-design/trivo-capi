@@ -839,7 +839,7 @@ function closeModal() {
   document.getElementById('prov-meta').checked = true;
   document.getElementById('prov-google').checked = false;
   document.getElementById('meta-panel').style.display = '';
-  document.getElementById('google-panel').hidden = true;
+  document.getElementById('google-panel').style.display = 'none';
   document.getElementById('chk-google').style.display = 'none';
   document.getElementById('chk-meta').style.display = '';
   loadClients();
@@ -857,21 +857,28 @@ function openModalForEdit(idx) {
     document.getElementById('f-pixel').value = c.pixel_id;
     document.getElementById('f-token').value = c.meta_token || '';
     document.getElementById('meta-panel').style.display = '';
+    document.getElementById('chk-meta').style.display = '';
   } else {
     document.getElementById('prov-meta').checked = false;
     document.getElementById('meta-panel').style.display = 'none';
+    document.getElementById('chk-meta').style.display = 'none';
   }
   if (c.google_ads_id) {
     document.getElementById('prov-google').checked = true;
-    document.getElementById('google-panel').hidden = false;
+    document.getElementById('google-panel').style.display = '';
     document.getElementById('f-ads-tag').value = c.google_ads_tag || 'AW-'+c.google_ads_id;
     document.getElementById('f-ads-label').value = c.google_ads_label || '';
     document.getElementById('chk-google').style.display = '';
+  } else {
+    document.getElementById('prov-google').checked = false;
+    document.getElementById('google-panel').style.display = 'none';
+    document.getElementById('chk-google').style.display = 'none';
   }
-  // Auto-marca checklist (itens já foram configurados antes)
-  document.querySelectorAll('.pre-check').forEach(cb => { cb.checked = true; });
+  // Auto-marca checklist (só itens visíveis — já configurados antes)
   document.querySelectorAll('.check-item').forEach(el => {
-    if (el.style.display !== 'none') el.classList.add('checked');
+    const cb = el.querySelector('input[type=checkbox]');
+    if (el.style.display !== 'none') { cb.checked = true; el.classList.add('checked'); }
+    else { cb.checked = false; el.classList.remove('checked'); }
   });
   updateSaveBtn();
   document.getElementById('modal-overlay').hidden = false;
@@ -960,19 +967,17 @@ async function doRegister() {
 }
 
 document.getElementById('prov-meta').addEventListener('change', e => {
-  document.getElementById('meta-panel').hidden = !e.target.checked;
+  document.getElementById('meta-panel').style.display = e.target.checked ? '' : 'none';
   document.getElementById('chk-meta').style.display = e.target.checked ? '' : 'none';
   if (!e.target.checked) { const c=document.getElementById('chk-meta'); c.classList.remove('checked'); c.querySelector('input').checked=false; }
   updateSaveBtn();
 });
 document.getElementById('prov-google').addEventListener('change', e => {
-  document.getElementById('google-panel').hidden = !e.target.checked;
+  document.getElementById('google-panel').style.display = e.target.checked ? '' : 'none';
   document.getElementById('chk-google').style.display = e.target.checked ? '' : 'none';
   if (!e.target.checked) { const c=document.getElementById('chk-google'); c.classList.remove('checked'); c.querySelector('input').checked=false; }
   updateSaveBtn();
 });
-// Meta começa visível
-document.getElementById('meta-panel').hidden = false;
 
 function toggleCheck(el) {
   const cb = el.querySelector('input[type=checkbox]');
