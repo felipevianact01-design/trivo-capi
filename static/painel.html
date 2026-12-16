@@ -402,6 +402,9 @@ code {
 .time-badge.time-faixa-preta { background:rgba(168,85,247,.18); color:#d8b4fe; }
 .time-badge.time-unset { background:rgba(255,255,255,.08); color:var(--fg-muted); cursor:pointer; }
 .time-badge.time-unset:hover { background:rgba(255,255,255,.14); color:var(--fg); }
+.team-filter-btn { font-size:12px; font-weight:600; padding:5px 12px; border-radius:20px; border:1px solid var(--border); background:transparent; color:var(--fg-muted); cursor:pointer; transition:all .15s; }
+.team-filter-btn:hover { background:rgba(255,255,255,.08); color:var(--fg); }
+.team-filter-btn.active { background:rgba(99,102,241,.22); color:#a5b4fc; border-color:rgba(99,102,241,.4); }
 .btn-dl {
   background: rgba(255,255,255,0.06); border: 1px solid var(--border-strong);
   border-radius: 8px; color: var(--fg-muted); padding: 6px 12px;
@@ -515,6 +518,11 @@ code {
         <button class="btn-ghost" onclick="loadClients()" style="font-size:11px">↻</button>
         <button class="btn-primary" onclick="openModal()" style="padding:7px 16px;font-size:13px">+ Novo cliente</button>
       </div>
+    </div>
+    <div id="team-filter-bar" hidden style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap">
+      <button class="team-filter-btn active" data-team="" onclick="setTeamFilter(this,'')">Todos</button>
+      <button class="team-filter-btn" data-team="camisa10" onclick="setTeamFilter(this,'camisa10')">⚽ Camisa 10</button>
+      <button class="team-filter-btn" data-team="faixa-preta" onclick="setTeamFilter(this,'faixa-preta')">🥋 Faixa Preta</button>
     </div>
     <div style="position:relative;margin-bottom:12px">
       <span style="position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:14px;color:var(--fg-muted);pointer-events:none">🔍</span>
@@ -797,6 +805,8 @@ function showApp(username) {
   document.getElementById('login-screen').hidden = true;
   document.getElementById('app-screen').hidden = false;
   document.getElementById('header-username').textContent = username;
+  const tfBar = document.getElementById('team-filter-bar');
+  if (tfBar) tfBar.hidden = !gIsAdmin;
   loadClients();
 }
 function openModal() {
@@ -1025,13 +1035,22 @@ async function loadClients() {
   } catch(e) { console.error('loadClients:', e); }
 }
 
+let gTeamFilter = '';
+function setTeamFilter(btn, team) {
+  gTeamFilter = team;
+  document.querySelectorAll('.team-filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  filterClients();
+}
 function filterClients() {
   const q = (document.getElementById('search-clients')?.value || '').toLowerCase().trim();
   document.querySelectorAll('#clients-list .client-card').forEach((card, i) => {
     const c = gClients[i];
     if (!c) return;
     const name = (c.nome || c.id).toLowerCase();
-    card.style.display = (!q || name.includes(q)) ? '' : 'none';
+    const matchSearch = !q || name.includes(q);
+    const matchTeam = !gTeamFilter || (c.time || '') === gTeamFilter;
+    card.style.display = (matchSearch && matchTeam) ? '' : 'none';
   });
 }
 

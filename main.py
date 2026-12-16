@@ -960,12 +960,14 @@ async def listar_clientes(request: Request):
         raise HTTPException(status_code=401, detail="Token inválido")
 
     user_time = _user_time_from_token(token)
+    is_admin = _is_admin_token(token)
+    team_filter = request.query_params.get("team", "")  # admin pode filtrar por time
     clients = load_clients()
 
     def visivel(c: dict) -> bool:
-        # Sem time no usuário (admin/legado) → vê tudo
-        if not user_time:
-            return True
+        # Admin e legado vêem tudo (com filtro opcional por time)
+        if is_admin or not user_time:
+            return not team_filter or c.get("time", "") == team_filter
         client_time = c.get("time", "")
         # Sem time no container → visível para todos (ainda não atribuído)
         return not client_time or client_time == user_time
