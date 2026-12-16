@@ -948,6 +948,33 @@ def _is_admin_token(token: str) -> bool:
     return bool(_user_from_token(token).get("admin", False))
 
 
+@app.post("/admin/promote")
+async def admin_promote(request: Request):
+    """
+    Promove um usuário a admin. Requer X-API-Key com o ONBOARDING_KEY.
+    Body JSON: {"username": "fulano"}
+    """
+    if not ONBOARDING_KEY:
+        raise HTTPException(status_code=503, detail="ONBOARDING_KEY não configurado")
+    if request.headers.get("X-API-Key", "") != ONBOARDING_KEY:
+        raise HTTPException(status_code=401, detail="API key inválida")
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Payload JSON inválido")
+    username = body.get("username", "").strip().lower()
+    if not username:
+        raise HTTPException(status_code=400, detail="username é obrigatório")
+    users = _load_users()
+    user = next((u for u in users if u.get("username") == username), None)
+    if not user:
+        raise HTTPException(status_code=404, detail=f"Usuário '{username}' não encontrado")
+    user["admin"] = True
+    result = await _atualizar_render_users(user)
+    logger.info(f"[admin] '{username}' promovido a admin — Render: {result}")
+    return {"ok": True, "username": username, "admin": True}
+
+
 @app.get("/clientes")
 async def listar_clientes(request: Request):
     auth = request.headers.get("Authorization", "")
