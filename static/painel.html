@@ -77,9 +77,9 @@ html, body {
 /* ── Layout ── */
 .page {
   position: relative; z-index: 2;
-  padding-inline: 16px; padding-block: 32px 48px;
+  padding-inline: 24px; padding-block: 24px 48px;
   min-height: 100vh;
-  display: flex; flex-direction: column; align-items: center;
+  display: flex; flex-direction: column; align-items: stretch;
 }
 
 /* ── Glass card ── */
@@ -107,7 +107,7 @@ html, body {
 .login-form   { width: 100%; display: flex; flex-direction: column; gap: 14px; }
 
 /* ── App layout ── */
-.app { width: 100%; max-width: 680px; display: flex; flex-direction: column; gap: 18px; }
+.app { width: 100%; max-width: 1400px; margin-inline: auto; display: flex; flex-direction: column; gap: 18px; }
 
 /* ── Modal overlay ── */
 .modal-overlay {
@@ -351,7 +351,7 @@ code {
 .check-item.checked .check-label { color: var(--fg-muted); }
 
 /* ── Clients panel ── */
-.clients-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; }
+.clients-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; }
 .client-card {
   display: flex; align-items: center; gap: 14px;
   padding: 14px 16px; border-radius: 12px;
