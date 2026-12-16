@@ -781,11 +781,20 @@ async def onboarding(request: Request):
     render_ok = render_result["status"] == "ok"
     logger.info(f"[onboarding] Render: {render_result}")
 
-    # Publica todas as tags/triggers no container GTM automaticamente
+    # Cria container GTM automaticamente se não foi informado um ID existente
+    gtm_criado = False
     gtm_setup = {}
-    if gtm_id:
+    if ga4_id or pixel_id or google_ads_tag:  # só faz sentido com pelo menos 1 rastreamento
         try:
             token = await _gtm_access_token()
+            if not gtm_id:
+                container = await _criar_gtm_container(token, nome, url, GTM_ACCOUNT_ID)
+                gtm_id = container["public_id"]
+                gtm_criado = True
+                entry["gtm_id"] = gtm_id
+                # Atualiza o Render com o gtm_id recém-criado
+                await _atualizar_render_clients_json(entry)
+                logger.info(f"[onboarding] Container GTM criado: {gtm_id}")
             gtm_setup = await _gtm_push_completo(
                 token, gtm_id, GTM_ACCOUNT_ID,
                 ga4_id, pixel_id, google_ads_tag, google_ads_label, client_id,
@@ -816,6 +825,7 @@ async def onboarding(request: Request):
         "client_id": client_id,
         "gtm": {
             "public_id": gtm_id,
+            "criado": gtm_criado,
             "publicado": gtm_setup.get("publicado", False),
             "workspace_id": gtm_setup.get("workspace_id", ""),
             "version_id": gtm_setup.get("version_id", ""),

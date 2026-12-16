@@ -559,8 +559,8 @@ code {
       <span class="sub-panel-title">📦 Google Tag Manager + GA4</span>
       <div class="two-col">
         <div class="field">
-          <label class="field-label" for="f-gtm">Container ID do GTM</label>
-          <input type="text" id="f-gtm" placeholder="GTM-XXXXXXX" autocomplete="off">
+          <label class="field-label" for="f-gtm">Container ID do GTM <span style="font-weight:400;opacity:0.6">(deixe vazio para criar automaticamente)</span></label>
+          <input type="text" id="f-gtm" placeholder="GTM-XXXXXXX ou vazio para criar" autocomplete="off">
         </div>
         <div class="field">
           <label class="field-label" for="f-ga4">Measurement ID do GA4</label>
@@ -644,7 +644,7 @@ code {
         <label class="check-item" onclick="toggleCheck(this)">
           <input type="checkbox" class="pre-check">
           <span class="check-box"><span class="check-box-tick">✓</span></span>
-          <span class="check-label">Container GTM criado no Google Tag Manager e ID informado acima</span>
+          <span class="check-label">Container GTM: deixe vazio para criar automaticamente, ou informe um ID existente acima</span>
         </label>
         <label class="check-item" onclick="toggleCheck(this)">
           <input type="checkbox" class="pre-check">
@@ -1618,13 +1618,23 @@ async function startOnboarding() {
     document.getElementById('form-card').style.opacity='1';
     document.getElementById('btn-start').disabled=false;
     gClientId=data.client_id||''; gHasGoogle=hasGoog;
-    document.getElementById('res-gtm').textContent=data.gtm?.public_id||'(não informado)';
+    // usa o gtm_id retornado (pode ter sido criado automaticamente)
+    const finalGtmId = data.gtm?.public_id || gtmId || '';
+    if(finalGtmId && !gtmId) document.getElementById('f-gtm').value = finalGtmId;
+    document.getElementById('res-gtm').textContent=finalGtmId||(data.gtm ? '(erro ao criar)' : '(não informado)');
     document.getElementById('res-ga4').textContent=data.ga4?.measurement_id||'(não informado)';
     document.getElementById('res-client').textContent=data.client_id||'—';
     if(!data.ga4?.measurement_id) document.getElementById('res-ga4-row').hidden=true;
     if(data.erros?.length){document.getElementById('warn-erros').hidden=false;document.getElementById('warn-erros-text').textContent='Avisos: '+data.erros.join(' · ');}
     document.getElementById('results-card').hidden=false;
-    document.getElementById('code-gtm-id').textContent=gtmId||'(não informado)';
+    document.getElementById('code-gtm-id').textContent=finalGtmId||'(não informado)';
+    if(data.gtm?.criado && finalGtmId){
+      const b=document.getElementById('warn-erros');
+      b.hidden=false;
+      document.getElementById('warn-erros-text').textContent=
+        (document.getElementById('warn-erros-text').textContent ? document.getElementById('warn-erros-text').textContent+' · ' : '') +
+        `Container GTM criado automaticamente: ${finalGtmId}`;
+    }
     document.getElementById('code-clients-json').textContent=JSON.stringify(data.clients_json_entry,null,2);
     if(renderOk){
       document.getElementById('step-render-manual').hidden=true;
