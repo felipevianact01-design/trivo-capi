@@ -1111,7 +1111,7 @@ function healthRow(c) {
   const checks = [
     { label:'GTM',      ok:!!c.gtm_id,                      opt:false, msg:'Container GTM não informado' },
     { label:'GA4',      ok:!!c.ga4_id,                      opt:true,  msg:'GA4 não configurado' },
-    { label:'Meta CAPI',ok:!!(c.pixel_id && c.meta_token),  opt:false, msg: c.pixel_id&&!c.meta_token ? 'Token CAPI ausente' : 'Meta não configurado' },
+    { label:'Meta CAPI',ok:!!(c.pixel_id && c.meta_token),  opt:true,  msg: c.pixel_id&&!c.meta_token ? 'Token CAPI ausente' : 'Meta não configurado' },
     { label:'Google Ads',ok:!!c.google_ads_id,              opt:true,  msg:'Google Ads não configurado' },
   ];
   return checks.map(ch => {
