@@ -1024,8 +1024,12 @@ async function loadClients() {
       list.innerHTML = '<p style="font-size:13px;color:var(--fg-muted);margin:0">Nenhum cliente cadastrado ainda.</p>';
       return;
     }
-    gClients = d.clientes;
-    list.innerHTML = d.clientes.map((c, i) => {
+    gClients = d.clientes.slice().sort((a, b) => {
+      const na = (a.nome || a.id).toLowerCase();
+      const nb = (b.nome || b.id).toLowerCase();
+      return na.localeCompare(nb, 'pt');
+    });
+    list.innerHTML = gClients.map((c, i) => {
       const displayName = c.nome || c.id.split('-').map(w=>w.charAt(0).toUpperCase()+w.slice(1)).join(' ');
       const timeLabel = c.time === 'camisa10' ? '⚽ Camisa 10' : '🥋 Faixa Preta';
       const timeBadge = c.time
