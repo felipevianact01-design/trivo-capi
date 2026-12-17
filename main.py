@@ -576,14 +576,16 @@ async def _wp_install_gtm(wp_url: str, wp_user: str, wp_app_pass: str, gtm_id: s
                            headers=h, json={"status": "active"})
 
         # 3. Criar snippets via WPCode REST API (v2.x)
+        # WPCode usa title/status:"publish" como qualquer CPT do WordPress
         rh = await http.post(f"{base}/wp-json/wpcode/v1/snippets", headers=h, json={
-            "name": f"GTM Head ({gtm_id})", "code": head_code,
-            "code_type": "html", "location": "site_wide_header", "active": 1,
+            "title": f"GTM Head ({gtm_id})", "code": head_code,
+            "code_type": "html", "location": "site_wide_header", "status": "publish",
         })
         rb = await http.post(f"{base}/wp-json/wpcode/v1/snippets", headers=h, json={
-            "name": f"GTM Body ({gtm_id})", "code": body_code,
-            "code_type": "html", "location": "site_wide_footer", "active": 1,
+            "title": f"GTM Body ({gtm_id})", "code": body_code,
+            "code_type": "html", "location": "site_wide_footer", "status": "publish",
         })
+        logger.info(f"[wp] WPCode head={rh.status_code} body={rb.status_code}")
         head_ok = rh.status_code in (200, 201)
         body_ok = rb.status_code in (200, 201)
 
