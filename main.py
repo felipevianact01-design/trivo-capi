@@ -270,11 +270,18 @@ async def _criar_gtm_entities(token: str, account_id: str, container_id: str,
 
     async with httpx.AsyncClient(timeout=30) as http:
 
-        ws = await http.post(f"{base}/workspaces",
-                             json={"name": "Trivo Setup", "description": "Criado automaticamente"},
-                             headers=h)
-        ws.raise_for_status()
-        ws_id = ws.json()["workspaceId"]
+        # Usa o Default Workspace (criado automaticamente em todo container)
+        # em vez de criar um novo — evita 400 em containers recém-criados
+        ws_list = await http.get(f"{base}/workspaces", headers=h)
+        workspaces = ws_list.json().get("workspace", []) if ws_list.status_code == 200 else []
+        if workspaces:
+            ws_id = workspaces[0]["workspaceId"]
+        else:
+            ws_create = await http.post(f"{base}/workspaces",
+                                        json={"name": "Trivo Setup"},
+                                        headers=h)
+            ws_create.raise_for_status()
+            ws_id = ws_create.json()["workspaceId"]
         wb = f"{base}/workspaces/{ws_id}"
 
         # Built-in variables
