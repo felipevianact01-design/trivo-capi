@@ -804,7 +804,7 @@ code {
       <label class="check-item" id="done-chk-2" onclick="toggleDoneCheck(this,2)">
         <input type="checkbox" class="done-check">
         <span class="check-box"><span class="check-box-tick">✓</span></span>
-        <span class="check-label">Container importado no GTM (Admin → Importar container)</span>
+        <span class="check-label">Workspace publicado no GTM (GTM → Enviar → Publicar)</span>
       </label>
       <label class="check-item" id="done-chk-3" onclick="toggleDoneCheck(this,3)">
         <input type="checkbox" class="done-check">
@@ -1500,8 +1500,12 @@ function configureDoneCard(gtm, wp) {
   } else if (gtm?.public_id && gtm?.publicado === false) {
     banner.hidden = false;
     banner.style.cssText = 'border-radius:8px;padding:11px 14px;margin-bottom:14px;font-size:13.5px;line-height:1.5;background:rgba(120,53,15,0.5);color:#fde68a;border:1px solid rgba(253,230,138,0.3)';
-    banner.innerHTML = `<strong>⚠️ Publicação automática não disponível</strong> — baixe o JSON e importe manualmente.`;
-    dlBtn.textContent = '⬇ Baixar container.json do GTM';
+    banner.innerHTML = `<strong>⚠️ Publicação automática não disponível</strong><br>
+      <span style="font-size:12px;opacity:0.85">O workspace já está configurado com todas as tags. Acesse o GTM e clique em <strong>Enviar → Publicar</strong> para publicar. O download abaixo é só se quiser reimportar do zero.</span>`;
+    dlBtn.textContent = '⬇ Baixar container.json (alternativa)';
+    // esconde item 1 (download já virou o botão acima)
+    const chk1 = document.getElementById('done-chk-1');
+    if (chk1) chk1.style.display = 'none';
   } else {
     banner.hidden = true;
     dlBtn.textContent = '⬇ Baixar container.json do GTM';

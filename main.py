@@ -270,10 +270,29 @@ async def _criar_gtm_entities(token: str, account_id: str, container_id: str,
 
     async with httpx.AsyncClient(timeout=30) as http:
 
-        # GTM cria sempre o Default Workspace com ID "1" em todo container novo.
-        # Usar direto elimina os chamadas de listagem/criação que retornavam 400.
-        ws_id = "1"
+        # Detecta o workspace: tenta "1" (Default), depois lista, depois cria.
+        ws_check = await http.get(f"{base}/workspaces/1", headers=h)
+        if ws_check.status_code == 200:
+            ws_id = "1"
+            logger.info("[gtm] usando workspace 1 (Default)")
+        else:
+            ws_list = await http.get(f"{base}/workspaces", headers=h)
+            logger.info(f"[gtm] workspaces list status={ws_list.status_code} body={ws_list.text[:200]}")
+            workspaces = ws_list.json().get("workspace", []) if ws_list.status_code == 200 else []
+            if workspaces:
+                ws_id = workspaces[0]["workspaceId"]
+                logger.info(f"[gtm] usando workspace listado id={ws_id}")
+            else:
+                ws_create = await http.post(f"{base}/workspaces",
+                                            json={"name": "Default Workspace"},
+                                            headers=h)
+                logger.info(f"[gtm] workspace create status={ws_create.status_code} body={ws_create.text[:200]}")
+                if ws_create.status_code in (200, 201):
+                    ws_id = ws_create.json()["workspaceId"]
+                else:
+                    raise ValueError(f"Não foi possível obter workspace: check={ws_check.status_code} create={ws_create.status_code} {ws_create.text[:120]}")
         wb = f"{base}/workspaces/{ws_id}"
+        logger.info(f"[gtm] workspace_id={ws_id} wb={wb}")
 
         # Built-in variables
         biv_types = ["CLICK_URL", "CLICK_TEXT", "CLICK_ELEMENT", "CLICK_CLASSES", "CLICK_ID", "CLICK_TARGET"]
@@ -314,10 +333,14 @@ async def _criar_gtm_entities(token: str, account_id: str, container_id: str,
                       "parameter": [{"type": "template", "key": "value", "value": measurement_id}]})
 
         # Triggers
+        def _trigger_ok(r, name):
+            if r.status_code not in (200, 201):
+                raise ValueError(f"Trigger '{name}' falhou {r.status_code}: {r.text[:150]}")
+            return r.json()["triggerId"]
+
         pv = await http.post(f"{wb}/triggers",
                              json={"name": "All Pages", "type": "PAGEVIEW"}, headers=h)
-        pv.raise_for_status()
-        pv_id = pv.json()["triggerId"]
+        pv_id = _trigger_ok(pv, "All Pages")
 
         wa = await http.post(f"{wb}/triggers", json={
             "name": "Clique - Botão WhatsApp", "type": "LINK_CLICK",
@@ -331,8 +354,7 @@ async def _criar_gtm_entities(token: str, account_id: str, container_id: str,
                 {"type": "template", "key": "arg1", "value": "wa.me"},
             ]}],
         }, headers=h)
-        wa.raise_for_status()
-        wa_id = wa.json()["triggerId"]
+        wa_id = _trigger_ok(wa, "Link Click WA")
 
         join_chat = await http.post(f"{wb}/triggers", json={
             "name": "Evento personalizado - JoinChat",
@@ -345,8 +367,7 @@ async def _criar_gtm_entities(token: str, account_id: str, container_id: str,
                 ]
             }]
         }, headers=h)
-        join_chat.raise_for_status()
-        join_chat_id = join_chat.json()["triggerId"]
+        join_chat_id = _trigger_ok(join_chat, "JoinChat")
 
         async def ct(body):
             r = await http.post(f"{wb}/tags", json=body, headers=h)
