@@ -550,7 +550,7 @@ code {
       </div>
       <div class="field">
         <label class="field-label" for="f-url">URL do site</label>
-        <input type="url" id="f-url" placeholder="https://cliente.com.br" autocomplete="off">
+        <input type="url" id="f-url" placeholder="https://cliente.com.br" autocomplete="off" oninput="updateWpAdminLink()">
       </div>
     </div>
 
@@ -613,7 +613,7 @@ code {
       </label>
       <div id="wordpress-panel" style="display:none;margin-top:12px">
         <p style="font-size:12px;color:var(--text-muted);margin-bottom:10px;line-height:1.5">
-          Informe as credenciais do WordPress do cliente. A senha de aplicativo é criada em <strong>Usuários → Perfil → Senhas de aplicativo</strong> (não é a senha de login).
+          Informe as credenciais do WordPress do cliente. A senha de aplicativo (não é a senha de login) é criada em: <strong>WP Admin → Usuários → Perfil → rolar até "Senhas de aplicativo" → digitar um nome (ex: "Trivo") → clicar em "Adicionar nova senha de aplicativo"</strong>. <span id="wp-admin-link"></span>
         </p>
         <div class="two-col">
           <div class="field">
@@ -1500,8 +1500,7 @@ function configureDoneCard(gtm, wp) {
   } else if (gtm?.public_id && gtm?.publicado === false) {
     banner.hidden = false;
     banner.style.cssText = 'border-radius:8px;padding:11px 14px;margin-bottom:14px;font-size:13.5px;line-height:1.5;background:rgba(120,53,15,0.5);color:#fde68a;border:1px solid rgba(253,230,138,0.3)';
-    const motivo = gtm.motivo ? `<br><span style="font-size:11px;opacity:0.8">${gtm.motivo}</span>` : '';
-    banner.innerHTML = `<strong>⚠️ Publicação automática não disponível</strong> — baixe o JSON e importe manualmente.${motivo}`;
+    banner.innerHTML = `<strong>⚠️ Publicação automática não disponível</strong> — baixe o JSON e importe manualmente.`;
     dlBtn.textContent = '⬇ Baixar container.json do GTM';
   } else {
     banner.hidden = true;
@@ -1570,6 +1569,17 @@ function triggerDownload(filename, content) {
 
 function toggleWordpress(show) {
   document.getElementById('wordpress-panel').style.display = show ? '' : 'none';
+  if (show) updateWpAdminLink();
+}
+function updateWpAdminLink() {
+  const url = (document.getElementById('f-url')?.value||'').trim().replace(/\/+$/,'');
+  const el = document.getElementById('wp-admin-link'); if (!el) return;
+  if (url) {
+    const base = url.startsWith('http') ? url : 'https://'+url;
+    el.innerHTML = `<a href="${base}/wp-admin/profile.php" target="_blank" style="color:var(--accent)">Abrir perfil WP →</a>`;
+  } else {
+    el.textContent = '(preencha a URL do site para gerar o link)';
+  }
 }
 function logSet(id, state, text) {
   const el = document.getElementById(id); if (!el) return;

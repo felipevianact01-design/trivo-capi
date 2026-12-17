@@ -270,18 +270,9 @@ async def _criar_gtm_entities(token: str, account_id: str, container_id: str,
 
     async with httpx.AsyncClient(timeout=30) as http:
 
-        # Usa o Default Workspace (criado automaticamente em todo container)
-        # em vez de criar um novo — evita 400 em containers recém-criados
-        ws_list = await http.get(f"{base}/workspaces", headers=h)
-        workspaces = ws_list.json().get("workspace", []) if ws_list.status_code == 200 else []
-        if workspaces:
-            ws_id = workspaces[0]["workspaceId"]
-        else:
-            ws_create = await http.post(f"{base}/workspaces",
-                                        json={"name": "Trivo Setup"},
-                                        headers=h)
-            ws_create.raise_for_status()
-            ws_id = ws_create.json()["workspaceId"]
+        # GTM cria sempre o Default Workspace com ID "1" em todo container novo.
+        # Usar direto elimina os chamadas de listagem/criação que retornavam 400.
+        ws_id = "1"
         wb = f"{base}/workspaces/{ws_id}"
 
         # Built-in variables
