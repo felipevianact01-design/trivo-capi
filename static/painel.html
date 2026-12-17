@@ -1528,13 +1528,29 @@ function configureDoneCard(gtm, wp) {
       const motivo = wp.plugin_instalado
         ? 'Plugin instalado — configure manualmente: WP Admin → WPCode → Header & Footer'
         : (wp.motivo || 'Instalação automática falhou');
-      wpBanner.innerHTML = `<strong>⚠️ Instalação WP não concluída</strong><br><span style="font-size:12px;opacity:0.85">${motivo}</span>`;
+      wpBanner.innerHTML = `<strong>⚠️ Instalação WP não concluída</strong><br><span style="font-size:12px;opacity:0.85">${motivo}</span><br><button onclick="marcarWpInstalado(${idx})" style="margin-top:8px;padding:4px 12px;border-radius:6px;border:none;background:#16a34a;color:#fff;cursor:pointer;font-size:12px;">✅ Marcar WP como instalado manualmente</button>`;
     }
   } else if (wpBanner) {
     wpBanner.hidden = true;
   }
 
   updateDoneConcluir();
+}
+
+async function marcarWpInstalado(idx) {
+  const c = gClients[idx]; if (!c) return;
+  const tok = localStorage.getItem('painel_token') || '';
+  const r = await fetch(`/clientes/${c.id}/wp-instalado`, {
+    method: 'PATCH',
+    headers: {'Authorization': 'Bearer ' + tok}
+  });
+  if (r.ok) {
+    c.wp = {...(c.wp||{}), instalado: true, metodo: 'manual'};
+    renderWpStatus(idx, c.wp);
+    alert('WordPress marcado como instalado!');
+  } else {
+    alert('Erro ao atualizar: ' + (await r.text()));
+  }
 }
 
 function downloadGTMJsonForClient(idx) {

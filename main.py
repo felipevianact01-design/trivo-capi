@@ -1315,6 +1315,31 @@ async def definir_time_cliente(client_id: str, request: Request):
     return {"ok": True, "client_id": client_id, "time": time_novo}
 
 
+@app.patch("/clientes/{client_id}/wp-instalado")
+async def marcar_wp_instalado(client_id: str, request: Request):
+    """Marca WordPress como instalado manualmente."""
+    auth = request.headers.get("Authorization", "")
+    token = auth.replace("Bearer ", "").strip()
+    users = _load_users()
+    valid = any(_make_token(u["username"]) == token for u in users) if users else (
+        bool(ONBOARDING_USER) and _make_token(ONBOARDING_USER) == token
+    )
+    if not valid:
+        raise HTTPException(status_code=401, detail="Token inválido")
+
+    clients = load_clients()
+    if client_id not in clients:
+        raise HTTPException(status_code=404, detail="Cliente não encontrado")
+
+    c = clients[client_id]
+    c["wp"] = {**c.get("wp", {}), "instalado": True, "metodo": "manual"}
+    result = await _atualizar_render_clients_json(c)
+    if result.get("status") == "erro":
+        raise HTTPException(status_code=500, detail=result.get("detalhe", "Erro ao salvar"))
+
+    return {"ok": True, "client_id": client_id}
+
+
 @app.get("/saude/{client_id}")
 async def saude_cliente(client_id: str):
     """Verificação ao vivo: valida token Meta via Graph API e detecta GTM no site."""
