@@ -77,7 +77,7 @@ app.add_middleware(
 
 GOOGLE_ADS_API_VERSION = os.environ.get("GOOGLE_ADS_API_VERSION", "v21")
 GTM_ACCOUNT_ID = os.environ.get("GTM_ACCOUNT_ID", "6378805007")
-GA4_ACCOUNT_ID = os.environ.get("GA4_ACCOUNT_ID", "269067750")
+GA4_ACCOUNT_ID = os.environ.get("GA4_ACCOUNT_ID", "410776453")
 ONBOARDING_KEY = os.environ.get("TRIVO_ONBOARDING_KEY", "")
 RENDER_API_KEY = os.environ.get("RENDER_API_KEY", "")
 RENDER_SERVICE_ID = os.environ.get("RENDER_SERVICE_ID", "")
@@ -781,6 +781,22 @@ async def onboarding(request: Request):
     render_ok = render_result["status"] == "ok"
     logger.info(f"[onboarding] Render: {render_result}")
 
+    # Cria GA4 automaticamente se não foi informado um Measurement ID
+    ga4_criado = False
+    ga4_setup = {}
+    if not ga4_id and (pixel_id or google_ads_tag or True):  # cria GA4 sempre que possível
+        try:
+            token_ga4 = await _gtm_access_token()
+            ga4_result = await _criar_ga4(token_ga4, nome, url, GA4_ACCOUNT_ID)
+            ga4_id = ga4_result["measurement_id"]
+            ga4_criado = True
+            ga4_setup = ga4_result
+            entry["ga4_id"] = ga4_id
+            entry["ga4_property_id"] = ga4_result["property_id"]
+            logger.info(f"[onboarding] GA4 criado: property={ga4_result['property_id']} measurement={ga4_id}")
+        except Exception as e:
+            logger.warning(f"[onboarding] GA4 criação falhou: {e}")
+
     # Cria container GTM automaticamente se não foi informado um ID existente
     gtm_criado = False
     gtm_setup = {}
@@ -792,8 +808,6 @@ async def onboarding(request: Request):
                 gtm_id = container["public_id"]
                 gtm_criado = True
                 entry["gtm_id"] = gtm_id
-                # Atualiza o Render com o gtm_id recém-criado
-                await _atualizar_render_clients_json(entry)
                 logger.info(f"[onboarding] Container GTM criado: {gtm_id}")
             gtm_setup = await _gtm_push_completo(
                 token, gtm_id, GTM_ACCOUNT_ID,
@@ -803,6 +817,10 @@ async def onboarding(request: Request):
         except Exception as e:
             gtm_setup = {"ok": False, "motivo": str(e)[:120]}
             logger.warning(f"[onboarding] GTM push falhou: {e}")
+
+    # Atualiza Render com os IDs finais (GA4 e GTM podem ter sido criados agora)
+    if ga4_criado or gtm_criado:
+        await _atualizar_render_clients_json(entry)
 
     # Instala GTM no WordPress automaticamente
     wp_setup = {}
@@ -831,7 +849,11 @@ async def onboarding(request: Request):
             "version_id": gtm_setup.get("version_id", ""),
             "motivo": gtm_setup.get("motivo") or gtm_setup.get("motivo_publicacao", ""),
         } if gtm_id else {},
-        "ga4": {"measurement_id": ga4_id} if ga4_id else {},
+        "ga4": {
+            "measurement_id": ga4_id,
+            "property_id": ga4_setup.get("property_id", entry.get("ga4_property_id", "")),
+            "criado": ga4_criado,
+        } if ga4_id else {},
         "wp": {
             "instalado": wp_setup.get("ok", False),
             "metodo": wp_setup.get("metodo", ""),
