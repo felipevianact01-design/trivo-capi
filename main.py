@@ -299,7 +299,7 @@ async def _criar_gtm_entities(token: str, account_id: str, container_id: str,
                       "parameter": [{"type": "template", "key": "value", "value": pixel_id}]})
             await cv({"name": "Event ID", "type": "jsm",
                       "parameter": [{"type": "template", "key": "javascript",
-                                     "value": "function(){return(Math.random().toString(36).substring(2)+Date.now().toString(36));}"}]})
+                                     "value": "function(){var t=Math.round(Date.now()/500);if(window._meid_t!==t){window._meid_t=t;window._meid=Math.random().toString(36).slice(2)+Date.now().toString(36);}return window._meid;}"}]})
             await cv({"name": "Cookie - _fbc", "type": "k",
                       "parameter": [{"type": "template", "key": "name", "value": "_fbc"},
                                     {"type": "boolean", "key": "decodeCookie", "value": "false"}]})
